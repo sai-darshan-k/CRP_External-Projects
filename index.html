@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHRIST University — CRP Live Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Syne:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0A0E1A;--ink2:#1C2537;--ink3:#3A4860;--ink4:#6B7FA0;
+  --gold:#C9922A;--gold2:#E8B34B;--gold-pale:#FBF5E6;
+  --cream:#F5F0E8;--white:#FFFFFF;
+  --green:#166534;--green-bg:#DCFCE7;--green-mid:#16a34a;
+  --blue:#1e3a5f;--blue-bg:#EFF6FF;
+  --red:#991B1B;--red-bg:#FEF2F2;
+  --purple:#5B21B6;--purple-bg:#F5F3FF;
+  --orange:#9a3412;--orange-bg:#FFF7ED;
+  --border:rgba(10,14,26,.07);--border-gold:rgba(201,146,42,.22);
+  --shadow-xs:0 1px 4px rgba(10,14,26,.06);--shadow-md:0 10px 36px rgba(10,14,26,.13);
+  --r:14px;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Syne',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh}
+
+/* LOADING */
+#ov{position:fixed;inset:0;background:var(--ink);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .5s}
+#ov.gone{opacity:0;pointer-events:none}
+.ov-emb { background: transparent; box-shadow: none; animation: none; }@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.ov-emb svg{width:30px;height:30px}
+.ov-t{font-family:'Playfair Display',serif;font-size:21px;font-weight:700;color:#fff}
+.ov-s{font-size:11px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.14em}
+.ov-bar{width:200px;height:3px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
+.ov-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));animation:bar 1.4s ease-in-out infinite}
+@keyframes bar{0%{width:0;margin-left:0}50%{width:55%;margin-left:20%}100%{width:0;margin-left:100%}}
+#ov-msg{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:rgba(255,255,255,.3)}
+
+/* ERROR */
+#err{display:none;background:#7f1d1d;color:#fca5a5;padding:11px 48px;font-size:12px;font-weight:500;align-items:center;gap:10px}
+.err-retry{margin-left:10px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fca5a5;padding:3px 10px;border-radius:99px;font-size:11px;cursor:pointer;font-family:'Syne',sans-serif}
+
+/* HEADER */
+header{background:var(--ink);position:relative;overflow:hidden}
+header::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 60% 80% at 100% 0,rgba(201,146,42,.2),transparent 60%),radial-gradient(ellipse 35% 55% at 0 100%,rgba(201,146,42,.08),transparent 50%);pointer-events:none}
+.h-top{max-width:1540px;margin:0 auto;padding:24px 48px 0;display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative;z-index:1;flex-wrap:wrap}
+.h-brand{display:flex;align-items:center;gap:15px}
+.h-emb { background: transparent; box-shadow: none; }
+.h-title{font-family:'Playfair Display',serif;font-size:19px;font-weight:700;color:#fff;line-height:1.2}
+.h-sub{font-size:9.5px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.14em;margin-top:3px}
+.h-right{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.h-badge{background:rgba(201,146,42,.14);border:1px solid rgba(201,146,42,.38);color:var(--gold2);font-size:9px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;padding:4px 11px;border-radius:99px}
+.h-live{display:flex;align-items:center;gap:5px;background:rgba(22,101,52,.2);border:1px solid rgba(22,163,74,.35);color:#4ade80;font-size:9.5px;font-weight:600;padding:4px 10px;border-radius:99px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#4ade80;animation:blink 1.8s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.h-date{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:rgba(255,255,255,.25)}
+.btn-refresh{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);color:rgba(255,255,255,.75);font-family:'Syne',sans-serif;font-size:11px;font-weight:600;padding:7px 14px;border-radius:99px;cursor:pointer;transition:all .2s}
+.btn-refresh:hover{background:rgba(201,146,42,.18);border-color:rgba(201,146,42,.5);color:#fff}
+.btn-refresh:disabled{opacity:.45;cursor:not-allowed}
+.btn-refresh svg{width:12px;height:12px}
+.btn-refresh.spin svg{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* KPI STRIP */
+.h-strip{max-width:1540px;margin:0 auto;padding:18px 48px 24px;display:grid;grid-template-columns:repeat(7,1fr);margin-top:18px;position:relative;z-index:1}
+.h-strip::before{content:'';position:absolute;top:0;left:48px;right:48px;height:1px;background:linear-gradient(to right,transparent,rgba(201,146,42,.4) 20%,rgba(201,146,42,.4) 80%,transparent)}
+.hs{padding:9px 14px;border-right:1px solid rgba(255,255,255,.05)}
+.hs:last-child{border-right:none}
+.hs-v{font-family:'Playfair Display',serif;font-size:24px;font-weight:700;color:var(--gold2);line-height:1;letter-spacing:-.02em}
+.hs-l{font-size:9px;color:rgba(255,255,255,.33);text-transform:uppercase;letter-spacing:.11em;margin-top:4px}
+.hs-s{font-family:'IBM Plex Mono',monospace;font-size:8px;color:rgba(255,255,255,.16);margin-top:2px}
+
+/* MAIN */
+main{max-width:1540px;margin:0 auto;padding:32px 48px 80px}
+.sec{display:flex;align-items:center;gap:12px;margin:28px 0 17px}
+.sec:first-of-type{margin-top:0}
+.sec-bar{width:4px;height:19px;background:linear-gradient(180deg,var(--gold),var(--gold2));border-radius:2px;flex-shrink:0}
+.sec-t{font-family:'Playfair Display',serif;font-size:15.5px;font-weight:600;color:var(--ink)}
+.sec-rule{flex:1;height:1px;background:linear-gradient(to right,var(--border-gold),transparent)}
+
+/* CARD */
+.card{background:var(--white);border-radius:var(--r);border:1px solid var(--border);box-shadow:var(--shadow-xs);overflow:hidden;transition:box-shadow .2s,transform .2s}
+.card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.ch{padding:15px 20px 12px;border-bottom:1px solid rgba(10,14,26,.05);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ct{font-family:'Playfair Display',serif;font-size:14px;font-weight:600;color:var(--ink)}
+.cb{padding:17px 20px}
+.chip{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--gold-pale);color:#8A5E10;border:1px solid var(--border-gold);white-space:nowrap;flex-shrink:0}
+.sel{appearance:none;background:var(--cream);border:1.5px solid var(--border);border-radius:7px;padding:5px 26px 5px 10px;font-family:'Syne',sans-serif;font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%233A4860' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;transition:border-color .2s}
+.sel:focus{border-color:var(--gold)}
+
+/* INSIGHT CARDS */
+.ig{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.ic{background:var(--white);border-radius:var(--r);border:1px solid var(--border);padding:18px 16px 14px;position:relative;overflow:hidden;transition:box-shadow .2s,transform .2s;animation:up .5s ease both}
+.ic:hover{box-shadow:var(--shadow-md);transform:translateY(-2px)}
+.ic::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px}
+.ic1::after{background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.ic2::after{background:linear-gradient(90deg,var(--green),var(--green-mid))}
+.ic3::after{background:linear-gradient(90deg,var(--blue),#3b82f6)}
+.ic4::after{background:linear-gradient(90deg,var(--purple),#7c3aed)}
+.ic:nth-child(1){animation-delay:.04s}.ic:nth-child(2){animation-delay:.09s}
+.ic:nth-child(3){animation-delay:.14s}.ic:nth-child(4){animation-delay:.19s}
+.ic-ico{width:35px;height:35px;border-radius:9px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.ic-ico svg{width:17px;height:17px}
+.ig-gold{background:rgba(201,146,42,.1)}.ig-green{background:rgba(22,101,52,.1)}
+.ig-blue{background:rgba(30,58,95,.1)}.ig-purple{background:rgba(91,33,182,.1)}
+.ic-v{font-family:'Playfair Display',serif;font-size:30px;font-weight:700;line-height:1;color:var(--ink);letter-spacing:-.03em}
+.ic-l{font-size:11.5px;color:var(--ink3);font-weight:500;margin-top:5px}
+.ic-s{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink4);margin-top:2px}
+.dl{display:inline-flex;align-items:center;gap:3px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;margin-top:6px}
+.d-up{background:var(--green-bg);color:var(--green)}.d-dn{background:var(--red-bg);color:var(--red)}.d-neu{background:rgba(10,14,26,.06);color:var(--ink3)}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:18px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-bottom:18px}
+.g6040{display:grid;grid-template-columns:1.65fr 1fr;gap:15px;margin-bottom:18px}
+.g4060{display:grid;grid-template-columns:1fr 1.65fr;gap:15px;margin-bottom:18px}
+
+/* YOY */
+.yoy{display:grid;grid-template-columns:1fr auto 1fr}
+.yc{padding:0 22px}.yc:first-child{padding-left:0}.yc:last-child{padding-right:0}
+.yy{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--ink);margin-bottom:13px;padding-bottom:9px;border-bottom:2.5px solid var(--gold);display:inline-block}
+.ydiv{width:1px;background:var(--border)}
+.yr{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(10,14,26,.04);font-size:11.5px}
+.yr:last-child{border-bottom:none}
+.yk{color:var(--ink4)}.yv{font-weight:700;color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:11px}
+.yv.up{color:var(--green)}.yv.dn{color:var(--red)}
+
+/* BARS */
+.srows{display:flex;flex-direction:column;gap:5px}
+.srow{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:8px;border:1px solid transparent;transition:all .15s}
+.srow:hover{background:var(--gold-pale);border-color:var(--border-gold)}
+.srk{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink4);width:16px;flex-shrink:0}
+.sn{flex:1;font-size:11.5px;font-weight:500;color:var(--ink)}
+.sbw{width:68px;flex-shrink:0;height:5px;background:rgba(10,14,26,.06);border-radius:3px;overflow:hidden}
+.sbf{height:100%;border-radius:3px}
+.sc{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:var(--ink);width:20px;text-align:right;flex-shrink:0}
+
+.ag-rows{display:flex;flex-direction:column;gap:7px}
+.ag-row{display:flex;align-items:center;gap:8px}
+.ag-nm{font-size:10.5px;color:var(--ink);font-weight:500;width:148px;flex-shrink:0;line-height:1.3}
+.ag-bw{flex:1;height:13px;background:rgba(10,14,26,.04);border-radius:3px;overflow:hidden}
+.ag-b{height:100%;border-radius:3px;transition:width .4s}
+.ag-ct{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink3);width:18px;text-align:right;flex-shrink:0}
+
+/* CAMPUS */
+.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+.cc{padding:11px 9px;border-radius:9px;text-align:center;background:rgba(10,14,26,.025);border:1px solid var(--border);transition:all .15s}
+.cc:hover{background:var(--gold-pale);border-color:var(--border-gold)}
+.cc-v{font-family:'Playfair Display',serif;font-size:23px;font-weight:700;color:var(--ink);line-height:1}
+.cc-n{font-size:9.5px;color:var(--ink3);margin-top:3px;font-weight:500}
+.cc-p{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink4);margin-top:2px}
+.stk{height:19px;border-radius:5px;overflow:hidden;display:flex;margin-bottom:8px}
+.stk-s{display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:600}
+.cl{display:flex;flex-wrap:wrap;gap:7px}
+.cl-d{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--ink3)}
+.cl-dot{width:7px;height:7px;border-radius:2px;flex-shrink:0}
+
+/* GRANT TYPE */
+.gtp-rows{display:flex;flex-direction:column;gap:8px}
+.gtp{display:flex;align-items:center;gap:8px}
+.gtp-l{font-size:11.5px;font-weight:600;width:72px;flex-shrink:0}
+.gtp-bw{flex:1;height:19px;background:rgba(10,14,26,.05);border-radius:4px;overflow:hidden}
+.gtp-b{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:6px;transition:width .4s}
+.gtp-b span{font-size:9.5px;font-weight:700;color:#fff;white-space:nowrap}
+.gtp-s{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--ink);width:50px;text-align:right;flex-shrink:0}
+
+/* LEGEND */
+.lgd{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.lgd li{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ink3)}
+.ldot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.lv{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink4)}
+
+/* DEPT */
+.dept-rows{display:flex;flex-direction:column;gap:5px}
+.dept-row{display:flex;align-items:center;gap:7px}
+.dept-nm{font-size:10px;color:var(--ink);font-weight:500;width:155px;flex-shrink:0;line-height:1.3}
+.dept-bw{flex:1;height:12px;background:rgba(10,14,26,.04);border-radius:3px;overflow:hidden}
+.dept-b{height:100%;border-radius:3px;transition:width .4s}
+.dept-ct{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink3);width:17px;text-align:right;flex-shrink:0}
+
+/* MINI */
+.ms-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ms{padding:10px 11px;border-radius:9px;background:rgba(10,14,26,.025);border:1px solid var(--border);text-align:center}
+.ms-v{font-family:'Playfair Display',serif;font-size:19px;font-weight:700;color:var(--ink);line-height:1}
+.ms-l{font-size:9px;color:var(--ink4);margin-top:3px;font-weight:500}
+
+/* TABLE */
+.tbl-bar{display:flex;align-items:center;gap:10px;padding:11px 15px;background:var(--white);border-radius:var(--r);border:1px solid var(--border);box-shadow:var(--shadow-xs);margin-bottom:10px;flex-wrap:wrap}
+.tbl-lbl{font-size:9.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.1em;white-space:nowrap}
+.tbl-sel{appearance:none;background:var(--cream);border:1.5px solid var(--border);border-radius:8px;padding:6px 28px 6px 11px;font-family:'Syne',sans-serif;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%233A4860' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;transition:border-color .2s}
+.tbl-sel:focus{border-color:var(--gold)}
+.tbl-search{border:1.5px solid var(--border);border-radius:8px;padding:6px 11px;font-family:'Syne',sans-serif;font-size:11.5px;color:var(--ink);outline:none;background:var(--cream);width:180px;transition:border-color .2s}
+.tbl-search:focus{border-color:var(--gold)}
+.tbl-cnt{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink3)}
+.tbl-cnt b{color:var(--ink)}
+.tw{overflow-x:auto;max-height:500px;overflow-y:auto}
+.tw::-webkit-scrollbar{width:4px;height:4px}
+.tw::-webkit-scrollbar-thumb{background:rgba(10,14,26,.14);border-radius:3px}
+table.dt{width:100%;border-collapse:collapse}
+table.dt thead{position:sticky;top:0;z-index:2}
+table.dt thead tr{background:rgba(10,14,26,.04);backdrop-filter:blur(4px)}
+table.dt th{padding:8px 11px;text-align:left;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink4);white-space:nowrap;border-bottom:2px solid var(--border)}
+table.dt tbody tr{border-bottom:1px solid rgba(10,14,26,.04);transition:background .12s}
+table.dt tbody tr:hover{background:rgba(201,146,42,.04)}
+table.dt td{padding:8px 11px;font-size:11px;color:var(--ink3);vertical-align:top;max-width:200px}
+table.dt td:first-child{color:var(--ink);font-weight:500}
+.tbl-empty{text-align:center;padding:40px 24px;color:var(--ink4);font-size:13px}
+.badge{display:inline-flex;padding:2px 7px;border-radius:99px;font-size:9.5px;font-weight:600}
+.b-on{background:var(--green-bg);color:var(--green)}
+.b-co{background:var(--blue-bg);color:var(--blue)}
+.b-pr{background:#EEF2FF;color:#3730a3}
+.b-pg{background:var(--orange-bg);color:var(--orange)}
+.b-fe{background:var(--purple-bg);color:var(--purple)}
+
+.cw{position:relative}
+footer{background:var(--ink);color:rgba(255,255,255,.28);text-align:center;padding:16px 48px;font-size:10.5px;letter-spacing:.05em}
+footer strong{color:var(--gold2)}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1200px){.ig,.g2,.g3,.g6040,.g4060{grid-template-columns:1fr}.h-strip{grid-template-columns:repeat(4,1fr)}.yoy{grid-template-columns:1fr}.ydiv{display:none}.yc{padding:0;margin-bottom:14px}}
+@media(max-width:700px){.h-strip{grid-template-columns:repeat(2,1fr)}.h-top,.main{padding-left:20px;padding-right:20px}main{padding:20px 20px 60px}}
+</style>
+</head>
+<body>
+
+<div id="ov">
+<div class="ov-emb" style="width:90px;height:90px;border-radius:18px;">
+  <img src="christ_logo.png" alt="CHRIST University Logo" style="width:80px;height:80px;object-fit:contain;border-radius:12px;">
+</div>  <div class="ov-t">CHRIST UNIVERSITY (CRP)</div>
+  <div class="ov-s">Fetching live data..</div>
+  <div class="ov-bar"><div class="ov-fill"></div></div>
+  <div id="ov-msg">Connecting to CRP Register…</div>
+</div>
+
+<div id="err">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+  <span id="err-msg">Could not load data.</span>
+  <button class="err-retry" onclick="load()">Retry</button>
+</div>
+
+<header>
+  <div class="h-top">
+    <div class="h-brand">
+<div class="h-emb" style="width:72px;height:72px;border-radius:14px;">
+  <img src="christ_logo.png" alt="CHRIST University Logo" style="width:64px;height:64px;object-fit:contain;border-radius:8px;">
+</div>      <div>
+        <div class="h-title">CHRIST UNIVERSITY</div>
+        <div class="h-sub">Centre for Research &amp; Projects &middot; Externally Funded Projects Register</div>
+      </div>
+    </div>
+    <div class="h-right">
+      <div class="h-badge">2017&ndash;2026</div>
+      <div class="h-live"><span class="live-dot"></span>Live · CRP Register</div>
+      <div class="h-date" id="h-date">—</div>
+      <button class="btn-refresh" id="btn-r" onclick="load(true)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        Refresh
+      </button>
+    </div>
+  </div>
+  <div class="h-strip" id="h-strip"></div>
+</header>
+
+<main>
+  <div class="ig" id="ig"></div>
+
+  <div class="sec"><span class="sec-bar"></span><span class="sec-t">Project Growth Trajectory</span><span class="sec-rule"></span></div>
+  <div class="card" style="margin-bottom:18px">
+    <div class="ch"><span class="ct">Annual Volume &amp; Growth Trend (All Years)</span><span class="chip" id="trend-chip">—</span></div>
+    <div class="cb"><div class="cw" style="height:270px"><canvas id="cChart"></canvas></div></div>
+  </div>
+
+  <div class="sec"><span class="sec-bar"></span><span class="sec-t">Year-on-Year Comparison &amp; Grant Mix</span><span class="sec-rule"></span></div>
+  <div class="g6040">
+    <div class="card">
+      <div class="ch"><span class="ct">2024&ndash;25 vs 2025&ndash;26 Breakdown</span><span class="chip">Latest 2 Years</span></div>
+      <div class="cb"><div class="yoy" id="yoy"></div></div>
+    </div>
+    <div class="card">
+      <div class="ch">
+        <span class="ct">Grant Type Distribution</span>
+        <select class="sel" id="gt-yr" onchange="renderGT()">
+          <option value="2017–18">2017&ndash;18</option><option value="2018–19">2018&ndash;19</option>
+          <option value="2019–20">2019&ndash;20</option><option value="2020–21">2020&ndash;21</option>
+          <option value="2021–22">2021&ndash;22</option><option value="2022–23">2022&ndash;23</option>
+          <option value="2023–24">2023&ndash;24</option><option value="2024–25">2024&ndash;25</option>
+          <option value="2025–26" selected>2025&ndash;26</option>
+        </select>
+      </div>
+      <div class="cb">
+        <div class="gtp-rows" id="gt-pills"></div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+          <div class="cw" style="height:145px"><canvas id="gtDonut"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="sec-bar"></span><span class="sec-t">School-wise &amp; Agency Analysis</span><span class="sec-rule"></span></div>
+  <div class="g4060">
+    <div class="card">
+      <div class="ch"><span class="ct">Projects by School (2024&ndash;25)</span><span class="chip" id="sch-chip">—</span></div>
+      <div class="cb"><div class="srows" id="sch-rows"></div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">Agency Type Split (2024&ndash;25)</span><span class="chip">By Funding Source</span></div>
+      <div class="cb">
+        <div class="cw" style="height:180px"><canvas id="agBar"></canvas></div>
+        <ul class="lgd" id="ag-lgd"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="sec-bar"></span><span class="sec-t">Campus Distribution &amp; Top Funding Agencies</span><span class="sec-rule"></span></div>
+  <div class="g2">
+    <div class="card">
+      <div class="ch"><span class="ct">Projects by Campus (2024&ndash;25)</span><span class="chip" id="camp-chip">—</span></div>
+      <div class="cb">
+        <div class="cg" id="camp-grid"></div>
+        <div class="stk" id="camp-stk"></div>
+        <div class="cl" id="camp-leg"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch">
+        <span class="ct">Top Funding Agencies</span>
+        <select class="sel" id="fnd-yr" onchange="renderFunders()" style="font-size:10.5px;padding:4px 24px 4px 9px">
+          <option value="2024–25" selected>2024&ndash;25</option>
+          <option value="2025–26">2025&ndash;26</option>
+        </select>
+      </div>
+      <div class="cb"><div class="ag-rows" id="fnd-list"></div></div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="sec-bar"></span><span class="sec-t">Departmental Breakdown &amp; School Radar</span><span class="sec-rule"></span></div>
+  <div class="g3">
+    <div class="card">
+      <div class="ch">
+        <span class="ct">Top Departments</span>
+        <select class="sel" id="dept-yr" onchange="renderDepts()" style="font-size:10.5px;padding:4px 24px 4px 9px">
+          <option value="2024–25" selected>2024&ndash;25</option>
+          <option value="2025–26">2025&ndash;26</option>
+        </select>
+      </div>
+      <div class="cb"><div class="dept-rows" id="dept-rows"></div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">School Radar</span><span class="chip">24&ndash;25 vs 25&ndash;26</span></div>
+      <div class="cb"><div class="cw" style="height:265px"><canvas id="radar"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">Status &amp; Overview</span><span class="chip">Both Years</span></div>
+      <div class="cb">
+        <div style="margin-bottom:12px">
+          <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--ink4);margin-bottom:7px">2024–25 Status</div>
+          <div class="cw" style="height:95px"><canvas id="st25"></canvas></div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:12px">
+          <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--ink4);margin-bottom:7px">2025–26 Status</div>
+          <div class="cw" style="height:95px"><canvas id="st26"></canvas></div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:11px">
+          <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--ink4);margin-bottom:9px">Summary</div>
+          <div class="ms-grid" id="ms-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="sec-bar"></span><span class="sec-t">Year-wise Project Register</span><span class="sec-rule"></span></div>
+  <div class="tbl-bar">
+    <span class="tbl-lbl">Year</span>
+    <select id="tbl-yr" class="tbl-sel" onchange="renderTable()">
+      <option value="2017–18">2017&ndash;18</option><option value="2018–19">2018&ndash;19</option>
+      <option value="2019–20">2019&ndash;20</option><option value="2020–21">2020&ndash;21</option>
+      <option value="2021–22">2021&ndash;22</option><option value="2022–23">2022&ndash;23</option>
+      <option value="2023–24">2023&ndash;24</option><option value="2024–25">2024&ndash;25</option>
+      <option value="2025–26" selected>2025&ndash;26</option>
+    </select>
+    <input class="tbl-search" id="tbl-q" placeholder="Search projects…" oninput="renderTable()">
+    <div class="tbl-cnt"><b id="tbl-n">—</b> records</div>
+  </div>
+  <div class="card" id="tbl-card">
+    <div class="cb"><div class="tbl-empty">Loading…</div></div>
+  </div>
+</main>
+
+<footer><p>CHRIST University &nbsp;&middot;&nbsp; Centre for Research &amp; Projects &nbsp;&middot;&nbsp; 2017&ndash;2026 &nbsp;&middot;&nbsp; <strong>Confidential &mdash; Internal Use Only</strong></p></footer>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbxLUnIb3c1IfhopoIXtEAqADMQgoyO7UqE9INIgg5vUGrxvHdptLkEgByrm2GMfMbVGHA/exec';
+const C={
+  ink:'#0A0E1A',ink2:'#1C2537',ink3:'#3A4860',ink4:'#6B7FA0',
+  gold:'#C9922A',gold2:'#E8B34B',green:'#166534',gm:'#16a34a',
+  blue:'#1e3a5f',purple:'#5B21B6',orange:'#9a3412',red:'#991B1B',slate:'#94A3B8',
+  p:['#0A0E1A','#C9922A','#166534','#5B21B6','#1e3a5f','#9a3412','#0f766e','#7c3aed','#4a5568','#1971c2','#be185d','#0369a1'],
+  camp:['#0A0E1A','#C9922A','#166534','#5B21B6','#94A3B8','#9a3412'],
+  ag:{GoI:'#0A0E1A',GoK:'#C9922A',ING:'#166534',IG:'#5B21B6',NNG:'#9a3412'},
+};
+const AN={GoI:'Govt of India',GoK:'Govt of Karnataka',ING:'Intl Non-Govt',IG:'Intl Govt/Org',NNG:'Natl Non-Govt'};
+Chart.defaults.font.family="'Syne',sans-serif";Chart.defaults.color='#3A4860';
+function tt(){return{backgroundColor:'#fff',titleColor:C.ink,bodyColor:C.ink3,borderColor:'rgba(10,14,26,.1)',borderWidth:1,padding:10,cornerRadius:8}}
+function fmtINR(n){if(!n||n===0)return'—';if(n>=1e7)return'₹'+(n/1e7).toFixed(2)+' Cr';if(n>=1e5)return'₹'+(n/1e5).toFixed(1)+' L';return'₹'+Math.round(n).toLocaleString('en-IN')}
+function dc(c){if(c)try{c.destroy()}catch(e){}}
+
+let D=null, tblCache={}, cC=null, gtC=null, agC=null, radC=null, st25C=null, st26C=null;
+
+// ── LOAD DATA ─────────────────────────────────────────────
+async function load(isRefresh=false){
+  const btn=document.getElementById('btn-r');
+  const ov=document.getElementById('ov');
+  const errEl=document.getElementById('err');
+  errEl.style.display='none';
+  if(isRefresh){btn.classList.add('spin');btn.disabled=true;}
+  else{ov.classList.remove('gone');}
+  try{
+    const r=await fetch(API+'?action=dashboard&t='+Date.now());
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(j.error) throw new Error(j.error);
+    D=j; tblCache={};
+    renderAll();
+    document.getElementById('h-date').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    ov.classList.add('gone');
+  }catch(e){
+    console.error(e);
+    ov.classList.add('gone');
+    errEl.style.display='flex';
+    document.getElementById('err-msg').textContent='Error loading data: '+e.message;
+  }finally{btn.classList.remove('spin');btn.disabled=false;}
+}
+
+function renderAll(){
+  if(!D)return;
+  renderStrip();renderInsights();renderCombined();renderYoY();renderGT();
+  renderSchools();renderAgency();renderCampus();renderFunders();
+  renderDepts();renderRadar();renderStatus();renderTable();
+}
+
+// ── STRIP ──────────────────────────────────────────────────
+function renderStrip(){
+  const y5=D.y2425||{},y6=D.y2526||{};
+  const tot=Object.values(D.yearCounts||{}).reduce((a,b)=>a+b,0);
+  const items=[
+    {v:tot,l:'Total Projects',s:'All years combined'},
+    {v:y5.total||0,l:'Grants 2024–25',s:'Academic year'},
+    {v:y6.total||0,l:'Grants 2025–26',s:'Academic year'},
+    {v:fmtINR(y5.amount||0),l:'Sanctioned 2024–25',s:'Verified total'},
+    {v:fmtINR(y6.amount||0),l:'Sanctioned 2025–26',s:'Verified total'},
+    {v:(y5.agencyType?.GoI||0)+'/'+(y6.agencyType?.GoI||0),l:'GoI Funded',s:'24–25 / 25–26'},
+    {v:(y5.coPIs||0)+'/'+(y6.coPIs||0),l:'With Co-PI',s:'24–25 / 25–26'},
+  ];
+  document.getElementById('h-strip').innerHTML=items.map(m=>`<div class="hs"><div class="hs-v">${m.v}</div><div class="hs-l">${m.l}</div><div class="hs-s">${m.s}</div></div>`).join('');
+}
+
+// ── INSIGHTS ───────────────────────────────────────────────
+function renderInsights(){
+  const y5=D.y2425||{},y6=D.y2526||{};
+  const ag=pct=>(y5.amount&&y6.amount)?Math.round((y6.amount-y5.amount)/y5.amount*100):0;
+  const amtG=ag();
+  const i25=(y5.agencyType?.ING||0)+(y5.agencyType?.IG||0);
+  const i26=(y6.agencyType?.ING||0)+(y6.agencyType?.IG||0);
+  const g25=Math.round((y5.agencyType?.GoI||0)/(y5.total||1)*100);
+  const g26=Math.round((y6.agencyType?.GoI||0)/(y6.total||1)*100);
+  const cards=[
+    {v:fmtINR(Math.abs((y6.amount||0)-(y5.amount||0))),l:'YoY Amount Growth',s:'2025–26 over 2024–25',cls:'ic1',ico:'ig-gold',
+     dl:amtG>=0?`+${amtG}%`:`${amtG}%`,up:amtG>=0,
+     svg:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'},
+    {v:`${(y5.schools||[]).length} / ${(y6.schools||[]).length}`,l:'Schools Active',s:'24–25 / 25–26',cls:'ic2',ico:'ig-green',
+     dl:'Multi-campus',neu:true,
+     svg:'<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>'},
+    {v:`${i25} / ${i26}`,l:'International Projects',s:'24–25 / 25–26 (ING+IG)',cls:'ic3',ico:'ig-blue',
+     dl:i26>=i25?`+${i26-i25} in 25–26`:`${i26} in 25–26`,up:i26>=i25,
+     svg:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'},
+    {v:`${g25}% / ${g26}%`,l:'GoI Funding Share',s:'24–25 / 25–26 of total',cls:'ic4',ico:'ig-purple',
+     dl:`${g26>=g25?'+':'-'}${Math.abs(g26-g25)}pp shift`,up:g26>=g25,
+     svg:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>'},
+  ];
+  document.getElementById('ig').innerHTML=cards.map(c=>{
+    const dh=c.neu?`<span class="dl d-neu">${c.dl}</span>`:`<span class="dl ${c.up?'d-up':'d-dn'}">${c.up?'↑':'↓'} ${c.dl}</span>`;
+    return`<div class="ic ${c.cls}"><div class="ic-ico ${c.ico}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${c.svg}</svg></div><div class="ic-v">${c.v}</div><div class="ic-l">${c.l}</div><div class="ic-s">${c.s}</div>${dh}</div>`;
+  }).join('');
+}
+
+// ── COMBINED CHART ─────────────────────────────────────────
+function renderCombined(){
+  const yL=Object.keys(D.yearCounts||{}),yV=Object.values(D.yearCounts||{});
+  document.getElementById('trend-chip').textContent=yL.length+' Academic Years';
+  dc(cC);
+  const ctx=document.getElementById('cChart').getContext('2d');
+  const lg=ctx.createLinearGradient(0,0,0,270);
+  lg.addColorStop(0,'rgba(201,146,42,.15)');lg.addColorStop(1,'rgba(201,146,42,0)');
+  cC=new Chart(ctx,{data:{labels:yL,datasets:[
+    {type:'bar',label:'Grant Count',data:yV,backgroundColor:yL.map((_,i)=>i>=yL.length-2?C.gold2:'rgba(28,37,55,.72)'),borderRadius:6,borderSkipped:false,yAxisID:'y',order:2},
+    {type:'line',label:'Trend',data:yV,borderColor:C.gold,backgroundColor:lg,borderWidth:2.5,pointBackgroundColor:C.gold,pointBorderColor:'#fff',pointBorderWidth:2,pointRadius:5,pointHoverRadius:7,fill:true,tension:0.42,yAxisID:'y',order:1},
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:13,usePointStyle:true}},tooltip:{...tt(),callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y}`}}},
+    scales:{x:{grid:{display:false},border:{display:false},ticks:{font:{size:10.5}}},
+      y:{grid:{color:'rgba(10,14,26,.05)'},border:{display:false},ticks:{font:{size:10.5},stepSize:10},title:{display:true,text:'Grants',font:{size:9},color:C.ink4}}}}});
+}
+
+// ── YOY ────────────────────────────────────────────────────
+function renderYoY(){
+  const y5=D.y2425||{},y6=D.y2526||{};
+  const g5=y5.grantTypes||{},g6=y6.grantTypes||{};
+  const a5=y5.agencyType||{},a6=y6.agencyType||{};
+  const s5=y5.status||{},s6=y6.status||{};
+  const pairs=[
+    ['Total Grants',y5.total||0,y6.total||0],
+    ['Projects',g5.Project||0,g6.Project||0],['Programs',g5.Program||0,g6.Program||0],['Fellowships',g5.Fellowship||0,g6.Fellowship||0],
+    ['GoI Funded',`${a5.GoI||0} (${Math.round((a5.GoI||0)/(y5.total||1)*100)}%)`,`${a6.GoI||0} (${Math.round((a6.GoI||0)/(y6.total||1)*100)}%)`],
+    ['GoK Funded',a5.GoK||0,a6.GoK||0],
+    ['International',(a5.ING||0)+(a5.IG||0),(a6.ING||0)+(a6.IG||0)],
+    ['With Co-PI',y5.coPIs||0,y6.coPIs||0],
+    ['Ongoing',s5.Ongoing||0,s6.Ongoing||0],['Completed',s5.Completed||0,s6.Completed||0],
+    ['Amount Sanctioned',fmtINR(y5.amount||0),fmtINR(y6.amount||0)],
+  ];
+  let c1='',c2='';
+  pairs.forEach(([k,v1,v2])=>{
+    c1+=`<div class="yr"><span class="yk">${k}</span><span class="yv">${v1}</span></div>`;
+    const up=typeof v1==='number'&&typeof v2==='number'?v2>v1:null;
+    const cls=up!==null?(up?'up':'dn'):'';
+    c2+=`<div class="yr"><span class="yk">${k}</span><span class="yv ${cls}">${v2}</span></div>`;
+  });
+  document.getElementById('yoy').innerHTML=`<div class="yc"><div class="yy">2024–25</div>${c1}</div><div class="ydiv"></div><div class="yc"><div class="yy">2025–26</div>${c2}</div>`;
+}
+
+// ── GRANT TYPE ─────────────────────────────────────────────
+function renderGT(){
+  const yr=document.getElementById('gt-yr').value;
+  const gb=D.grantByYear||{};
+  const gt=gb[yr]||{Project:D.yearCounts?.[yr]||0,Program:0,Fellowship:0};
+  const tot=(gt.Project||0)+(gt.Program||0)+(gt.Fellowship||0)||1;
+  const mx=Math.max(gt.Project||0,gt.Program||0,gt.Fellowship||0)||1;
+  const items=[{l:'Projects',n:gt.Project||0,col:'#3730a3'},{l:'Programs',n:gt.Program||0,col:C.orange},{l:'Fellowships',n:gt.Fellowship||0,col:C.purple}];
+  document.getElementById('gt-pills').innerHTML=items.map(it=>{
+    const bw=Math.round(it.n/mx*100),pct=Math.round(it.n/tot*100);
+    return`<div class="gtp"><div class="gtp-l" style="color:${it.col}">${it.l}</div><div class="gtp-bw"><div class="gtp-b" style="width:${bw}%;background:${it.col}"><span>${it.n>0?it.n:''}</span></div></div><div class="gtp-s">${it.n} <span style="color:var(--ink4);font-size:9px">(${pct}%)</span></div></div>`;
+  }).join('');
+  dc(gtC);
+  gtC=new Chart(document.getElementById('gtDonut'),{type:'doughnut',
+    data:{labels:items.map(i=>i.l),datasets:[{data:items.map(i=>i.n),backgroundColor:[C.blue,C.orange,C.purple],borderWidth:0,hoverOffset:5}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'64%',plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:8,usePointStyle:true}},tooltip:tt()}}});
+}
+
+// ── SCHOOLS ────────────────────────────────────────────────
+function renderSchools(){
+  const s=D.y2425?.schools||[];
+  document.getElementById('sch-chip').textContent=s.length+' Schools · 2024–25';
+  const mx=s[0]?.count||1;
+  document.getElementById('sch-rows').innerHTML=s.map((x,i)=>{
+    const col=C.p[i%C.p.length],pct=Math.round(x.count/mx*100);
+    return`<div class="srow"><span class="srk">#${i+1}</span><span class="sn">${x.name}</span><div class="sbw"><div class="sbf" style="width:${pct}%;background:${col}"></div></div><span class="sc">${x.count}</span></div>`;
+  }).join('');
+}
+
+// ── AGENCY ─────────────────────────────────────────────────
+function renderAgency(){
+  const ag=D.y2425?.agencyType||{};
+  const agL=Object.keys(ag),agV=Object.values(ag),agC=agL.map(k=>C.ag[k]||C.slate);
+  dc(agC_chart);
+  agC_chart=new Chart(document.getElementById('agBar'),{type:'bar',data:{labels:agL,datasets:[{label:'Projects',data:agV,backgroundColor:agC,borderRadius:5,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:tt()},scales:{x:{grid:{color:'rgba(10,14,26,.05)'},border:{display:false},ticks:{font:{size:10.5}}},y:{grid:{display:false},border:{display:false},ticks:{font:{size:11}}}}}});
+  const agT=agV.reduce((a,b)=>a+b,0)||1;
+  document.getElementById('ag-lgd').innerHTML=agL.map((l,i)=>`<li><span class="ldot" style="background:${agC[i]}"></span>${AN[l]||l}<span class="lv">${agV[i]} · ${Math.round(agV[i]/agT*100)}%</span></li>`).join('');
+}
+let agC_chart=null;
+
+// ── CAMPUS ─────────────────────────────────────────────────
+function renderCampus(){
+  const camp=D.y2425?.campus||[];
+  document.getElementById('camp-chip').textContent=camp.length+' Campuses';
+  const tot=camp.reduce((a,c)=>a+c.count,0)||1;
+  document.getElementById('camp-grid').innerHTML=camp.map((c,i)=>`<div class="cc"><div class="cc-v">${c.count}</div><div class="cc-n">${c.name}</div><div class="cc-p">${Math.round(c.count/tot*100)}%</div></div>`).join('');
+  document.getElementById('camp-stk').innerHTML=camp.map((c,i)=>{const pct=Math.round(c.count/tot*100);return`<div class="stk-s" style="flex:${pct};background:${C.camp[i%C.camp.length]}">${c.count>4?c.count:''}</div>`;}).join('');
+  document.getElementById('camp-leg').innerHTML=camp.map((c,i)=>`<span class="cl-d"><span class="cl-dot" style="background:${C.camp[i%C.camp.length]}"></span>${c.name}: ${c.count}</span>`).join('');
+}
+
+// ── FUNDERS ────────────────────────────────────────────────
+function renderFunders(){
+  const yr=document.getElementById('fnd-yr').value;
+  const f=yr.includes('26')?(D.y2526?.topFunders||[]):(D.y2425?.topFunders||[]);
+  const mx=f[0]?.count||1;
+  document.getElementById('fnd-list').innerHTML=f.map((x,i)=>{
+    const col=C.p[i%C.p.length],pct=Math.round(x.count/mx*100);
+    const lbl=x.name.length>60?x.name.slice(0,59)+'…':x.name;
+    return`<div class="ag-row"><div class="ag-nm" title="${x.name}">${lbl}</div><div class="ag-bw"><div class="ag-b" style="width:${pct}%;background:${col}"></div></div><div class="ag-ct">${x.count}</div></div>`;
+  }).join('');
+}
+
+// ── DEPTS ──────────────────────────────────────────────────
+function renderDepts(){
+  const yr=document.getElementById('dept-yr').value;
+  const dep=yr.includes('26')?(D.y2526?.departments||[]):(D.y2425?.departments||[]);
+  if(!dep.length){document.getElementById('dept-rows').innerHTML='<div style="color:var(--ink4);font-size:12px;padding:20px 0;text-align:center">No department data</div>';return;}
+  const mx=dep[0].count||1;
+  document.getElementById('dept-rows').innerHTML=dep.map((d,i)=>{
+    const col=C.p[i%C.p.length],pct=Math.round(d.count/mx*100);
+    return`<div class="dept-row"><div class="dept-nm">${d.name}</div><div class="dept-bw"><div class="dept-b" style="width:${pct}%;background:${col}"></div></div><div class="dept-ct">${d.count}</div></div>`;
+  }).join('');
+}
+
+// ── RADAR ──────────────────────────────────────────────────
+function renderRadar(){
+  const s5=D.y2425?.schools||[],s6=D.y2526?.schools||[];
+  const names=[...new Set([...s5.map(s=>s.name),...s6.map(s=>s.name)])].slice(0,9);
+  dc(radC);
+  radC=new Chart(document.getElementById('radar'),{type:'radar',data:{labels:names.map(s=>s.length>12?s.slice(0,11)+'…':s),datasets:[
+    {label:'2024–25',data:names.map(n=>s5.find(s=>s.name===n)?.count||0),borderColor:C.ink,backgroundColor:'rgba(10,14,26,.07)',borderWidth:2,pointBackgroundColor:C.ink,pointRadius:3},
+    {label:'2025–26',data:names.map(n=>s6.find(s=>s.name===n)?.count||0),borderColor:C.gold,backgroundColor:'rgba(201,146,42,.07)',borderWidth:2,pointBackgroundColor:C.gold,pointRadius:3},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10.5},padding:9,usePointStyle:true}},tooltip:tt()},scales:{r:{grid:{color:'rgba(10,14,26,.07)'},ticks:{display:false},pointLabels:{font:{size:8.5}}}}}});
+}
+
+// ── STATUS ─────────────────────────────────────────────────
+function renderStatus(){
+  const s5=D.y2425?.status||{},s6=D.y2526?.status||{};
+  function mk(id,st,prev){dc(prev);return new Chart(document.getElementById(id),{type:'doughnut',data:{labels:['Ongoing','Completed'],datasets:[{data:[st.Ongoing||0,st.Completed||0],backgroundColor:[C.green,C.blue],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'right',labels:{font:{size:10},padding:7,usePointStyle:true}},tooltip:tt()}}});}
+  st25C=mk('st25',s5,st25C);st26C=mk('st26',s6,st26C);
+  const allSch=[...new Set([...(D.y2425?.schools||[]).map(s=>s.name),...(D.y2526?.schools||[]).map(s=>s.name)])];
+  document.getElementById('ms-grid').innerHTML=`
+    <div class="ms"><div class="ms-v">${D.y2425?.coPIs||0}</div><div class="ms-l">Co-PI<br>2024–25</div></div>
+    <div class="ms"><div class="ms-v">${D.y2526?.coPIs||0}</div><div class="ms-l">Co-PI<br>2025–26</div></div>
+    <div class="ms"><div class="ms-v">${allSch.length}</div><div class="ms-l">Schools<br>Active</div></div>`;
+}
+
+// ── TABLE ──────────────────────────────────────────────────
+async function renderTable(){
+  const yr=document.getElementById('tbl-yr').value;
+  const q=(document.getElementById('tbl-q').value||'').toLowerCase().trim();
+  const card=document.getElementById('tbl-card');
+
+  if(!tblCache[yr]){
+    card.innerHTML='<div class="cb"><div class="tbl-empty">Fetching '+yr+' live data…</div></div>';
+    try{
+      const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.now());
+      const j=await r.json();
+      if(j.error) throw new Error(j.error);
+      tblCache[yr]=j;
+    }catch(e){card.innerHTML='<div class="cb"><div class="tbl-empty">Failed: '+e.message+'</div></div>';return;}
+  }
+
+  const td=tblCache[yr];
+  const hdrs=td.headers||[];
+  const isR=yr==='2024–25'||yr==='2025–26';
+  let rows=td.rows||[];
+
+  // Filter
+  if(q) rows=rows.filter(r=>(Array.isArray(r)?r:[]).join(' ').toLowerCase().includes(q)||(typeof r==='object'&&!Array.isArray(r)?Object.values(r).join(' ').toLowerCase().includes(q):false));
+  document.getElementById('tbl-n').textContent=rows.length;
+
+  if(!rows.length){card.innerHTML='<div class="cb"><div class="tbl-empty">No records match.</div></div>';return;}
+
+  // Column indices for recent sheets
+  const ci={};
+  if(isR){
+    hdrs.forEach((h,i)=>{
+      const hl=h.toLowerCase();
+      if(/campus/i.test(hl)) ci.camp=i;
+      else if(/school/i.test(hl)) ci.sch=i;
+      else if(/dept/i.test(hl)) ci.dept=i;
+      else if(/faculty|member/i.test(hl)) ci.fac=i;
+      else if(/funding.organ/i.test(hl)) ci.fnd=i;
+      else if(/fund.sanction|amount/i.test(hl)) ci.amt=i;
+      else if(/co.invest/i.test(hl)) ci.copi=i;
+      else if(/title/i.test(hl)) ci.tit=i;
+      else if(/status/i.test(hl)) ci.st=i;
+      else if(/grant.type/i.test(hl)) ci.gt=i;
+    });
+  }
+
+  const COLS_R=['Campus','School','Dept','Faculty Member','Funding Organisation','Amount (INR)','Co-PI','Title','Status','Grant Type'];
+  const IDXS_R=['camp','sch','dept','fac','fnd','amt','copi','tit','st','gt'];
+
+  let html='<div class="tw"><table class="dt"><thead><tr>';
+  if(isR){COLS_R.forEach(h=>{html+=`<th>${h}</th>`;});}
+  else{hdrs.filter(h=>h&&h!=='#').forEach(h=>{html+=`<th>${h}</th>`;});}
+  html+='</tr></thead><tbody>';
+
+  rows.forEach(r=>{
+    html+='<tr>';
+    if(isR){
+      IDXS_R.forEach((key,fi)=>{
+        const idx=ci[key];
+        let v=idx!==undefined&&idx>=0?(r[idx]||''):'—';
+        if(key==='amt'&&v&&v!=='—'){const n=parseFloat(String(v).replace(/[^0-9.]/g,''));v=!isNaN(n)&&n>0?'₹'+n.toLocaleString('en-IN'):v;}
+        if(key==='st'){const s=v||'Ongoing';html+=`<td><span class="badge ${s.toLowerCase().includes('complet')?'b-co':'b-on'}">${s}</span></td>`;return;}
+        if(key==='gt'){const g=v||'';const c2=g.toLowerCase()==='project'?'b-pr':g.toLowerCase()==='fellowship'?'b-fe':'b-pg';html+=`<td><span class="badge ${c2}">${g||'—'}</span></td>`;return;}
+        html+=`<td>${v||'—'}</td>`;
+      });
+    } else {
+      hdrs.filter(h=>h&&h!=='#').forEach((h,hi)=>{
+        const v=Array.isArray(r)?r[hi+1]||'':r[h]||''; // +1 because old sheets have # as col 0
+        if(/status/i.test(h)){html+=`<td><span class="badge ${String(v).toLowerCase().includes('complet')?'b-co':'b-on'}">${v||'Ongoing'}</span></td>`;return;}
+        html+=`<td>${v||'—'}</td>`;
+      });
+    }
+    html+='</tr>';
+  });
+  html+='</tbody></table></div>';
+  card.innerHTML='<div class="cb" style="padding:0">'+html+'</div>';
+}
+
+// ── INIT ───────────────────────────────────────────────────
+load(false);
+</script>
+</body>
+</html>
