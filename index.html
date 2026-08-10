@@ -169,6 +169,19 @@ main{max-width:1560px;margin:0 auto;padding:36px 52px 90px}
 .ag-fill{height:100%;border-radius:3px;transition:width .5s cubic-bezier(.4,0,.2,1)}
 .ag-count{font-family:var(--f-mono);font-size:10.5px;color:var(--ink3);width:20px;text-align:right;flex-shrink:0}
 
+/* ── SDG ── */
+.sdg-rows{display:flex;flex-direction:column;gap:6px}
+.sdg-row{display:flex;align-items:center;gap:9px;padding:3px 7px;border-radius:6px;transition:background .12s;cursor:default}
+.sdg-row:hover{background:var(--gold-pale)}
+.sdg-num{font-family:var(--f-mono);font-size:9.5px;font-weight:600;color:#fff;width:26px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sdg-nm{font-size:11px;color:var(--ink);font-weight:500;width:210px;flex-shrink:0;line-height:1.3}
+.sdg-track{flex:1;height:12px;background:rgba(8,13,26,.04);border-radius:3px;overflow:hidden}
+.sdg-fill{height:100%;border-radius:3px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.sdg-count{font-family:var(--f-mono);font-size:10.5px;font-weight:600;color:var(--ink3);width:26px;text-align:right;flex-shrink:0}
+.sdg-empty{color:var(--ink4);font-size:12px;padding:24px 0;text-align:center}
+.sdg-cell{display:flex;flex-wrap:wrap;gap:3px}
+.sdg-tag{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 5px;border-radius:4px;font-family:var(--f-mono);font-size:9.5px;font-weight:600;color:#fff}
+
 /* ── CAMPUS ── */
 .camp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
 .camp-cell{padding:12px 10px;border-radius:9px;text-align:center;background:rgba(8,13,26,.02);border:1px solid var(--border);transition:all .15s;cursor:default}
@@ -251,6 +264,7 @@ footer strong{color:var(--gold2)}
   .h-kpis{grid-template-columns:repeat(2,1fr)}
   .h-wrap{padding-left:20px;padding-right:20px}
   main{padding:24px 20px 64px}
+  .sdg-nm{width:120px}
 }
 </style>
 </head>
@@ -415,6 +429,25 @@ footer strong{color:var(--gold2)}
     </div>
   </div>
 
+  <!-- SDG -->
+  <div class="sec"><span class="sec-accent"></span><span class="sec-title">Sustainable Development Goal Alignment</span><span class="sec-rule"></span></div>
+  <div class="g6040">
+    <div class="card">
+      <div class="ch">
+        <span class="ct">Projects by SDG</span>
+        <select class="sel sel-sm" id="sdg-yr" onchange="renderSDG()"></select>
+      </div>
+      <div class="cb"><div class="sdg-rows" id="sdg-rows"></div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">Top Goals</span><span class="chip" id="sdg-chip">—</span></div>
+      <div class="cb">
+        <div class="cw" style="height:210px"><canvas id="sdgDonut"></canvas></div>
+        <div class="ms-grid" id="sdg-ms" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Table -->
   <div class="sec"><span class="sec-accent"></span><span class="sec-title">Year-wise Project Register</span><span class="sec-rule"></span></div>
   <div class="tbl-bar">
@@ -422,6 +455,8 @@ footer strong{color:var(--gold2)}
     <select id="tbl-yr" class="tbl-sel" onchange="renderTable()"></select>
     <span class="tbl-lbl">Dept</span>
     <select id="tbl-dept" class="tbl-sel" onchange="renderTable()"><option value="">All Departments</option></select>
+    <span class="tbl-lbl">SDG</span>
+    <select id="tbl-sdg" class="tbl-sel" onchange="renderTable()"><option value="">All SDGs</option></select>
     <input class="tbl-search" id="tbl-q" placeholder="Search projects, faculty, dept…" oninput="renderTable()">
     <button class="btn-ghost-clear" onclick="clearTableFilters()">Clear</button>
     <div class="tbl-count"><b id="tbl-n">—</b> records</div>
@@ -468,6 +503,42 @@ const C = {
 };
 const AGENCY_LABELS = {GoI:'Govt of India',GoK:'Govt of Karnataka',IG:'Intl Government',ING:'Intl Non-Government',NNG:'Natl Non-Government'};
 
+// ── SDG REFERENCE ──────────────────────────────────────────────
+// Official UN goal names and the official goal colours, muted very
+// slightly so they sit alongside the dashboard palette.
+const SDG_NAMES = {
+  1:'No Poverty', 2:'Zero Hunger', 3:'Good Health and Well-being', 4:'Quality Education',
+  5:'Gender Equality', 6:'Clean Water and Sanitation', 7:'Affordable and Clean Energy',
+  8:'Decent Work and Economic Growth', 9:'Industry, Innovation and Infrastructure',
+  10:'Reduced Inequalities', 11:'Sustainable Cities and Communities',
+  12:'Responsible Consumption and Production', 13:'Climate Action', 14:'Life Below Water',
+  15:'Life on Land', 16:'Peace, Justice and Strong Institutions', 17:'Partnerships for the Goals'
+};
+const SDG_COLORS = {
+  1:'#E5243B', 2:'#DDA63A', 3:'#4C9F38', 4:'#C5192D', 5:'#FF3A21', 6:'#26BDE2',
+  7:'#FCC30B', 8:'#A21942', 9:'#FD6925', 10:'#DD1367', 11:'#FD9D24', 12:'#BF8B2E',
+  13:'#3F7E44', 14:'#0A97D9', 15:'#56C02B', 16:'#00689D', 17:'#19486A'
+};
+// Pulls goal numbers out of any cell format: "5, 8", "SDG 5; SDG 8", "5".
+function parseSDG(raw){
+  const s = String(raw||'').trim();
+  if(!s || s==='-' || /^n\/?a$/i.test(s)) return [];
+  const out=[];
+  (s.match(/\d{1,2}/g)||[]).forEach(x=>{
+    const n=parseInt(x,10);
+    if(n>=1 && n<=17 && out.indexOf(n)===-1) out.push(n);
+  });
+  return out;
+}
+// Coloured number chips for the register's SDG cell.
+function sdgCellHtml(raw){
+  const g = parseSDG(raw);
+  if(!g.length) return '<span class="pub-none">—</span>';
+  return '<div class="sdg-cell">' + g.map(n =>
+    `<span class="sdg-tag" style="background:${SDG_COLORS[n]}" title="SDG ${n}: ${SDG_NAMES[n]}">${n}</span>`
+  ).join('') + '</div>';
+}
+
 Chart.defaults.font.family = "'DM Sans',sans-serif";
 Chart.defaults.color = '#374159';
 
@@ -476,7 +547,7 @@ function fmtINR(n){if(!n||n===0)return'—';if(n>=1e7)return'₹'+(n/1e7).toFixe
 function dc(c){if(c)try{c.destroy()}catch(e){}}
 
 let D = null, tblCache = {};
-let cC=null,gtC=null,agC=null,radC=null,st25C=null,st26C=null;
+let cC=null,gtC=null,agC=null,radC=null,st25C=null,st26C=null,sdgC=null;
 
 // ══════════════════════════════════════════════════════════════
 // PUBLICATIONS MATCHING (added) — PI-only, matched against the
@@ -585,12 +656,17 @@ function populateDropdowns(){
   ).join('');
 
   // All per-section selects — only recent years, select latest
-  ['gt-yr','sch-yr','ag-yr','camp-yr','fnd-yr','dept-yr'].forEach(id => {
+  ['gt-yr','sch-yr','ag-yr','camp-yr','fnd-yr','dept-yr','sdg-yr'].forEach(id => {
     const el = document.getElementById(id);
     el.innerHTML = recentYears.slice().reverse().map(y =>
       `<option value="${y}"${y===latest?' selected':''}>${y.replace('–','&ndash;')}</option>`
     ).join('');
   });
+
+  // SDG filter on the register — all 17 goals, static list
+  const sdgSel = document.getElementById('tbl-sdg');
+  sdgSel.innerHTML = '<option value="">All SDGs</option>' +
+    Object.keys(SDG_NAMES).map(n => `<option value="${n}">SDG ${n} · ${SDG_NAMES[n]}</option>`).join('');
 }
 
 // ── LOAD ──────────────────────────────────────────────────────
@@ -625,7 +701,7 @@ function renderAll(){
   if(!D) return;
   renderKPIs(); renderInsights(); renderCombined(); renderYoY(); renderGT();
   renderSchools(); renderAgency(); renderCampus(); renderFunders();
-  renderDepts(); renderRadar(); renderStatus(); renderTable();
+  renderDepts(); renderRadar(); renderStatus(); renderSDG(); renderTable();
 }
 
 // ── KPI STRIP ─────────────────────────────────────────────────
@@ -718,6 +794,7 @@ function renderYoY(){
     ['Natl Non-Govt',    a5.NNG||0,                                                  a6.NNG||0],
     ['Ongoing',          s5.Ongoing||0,                                              s6.Ongoing||0],
     ['Completed',        s5.Completed||0,                                            s6.Completed||0],
+    ['SDG Tagged',       yP.sdgTagged||0,                                            yL.sdgTagged||0],
     ['Amt Sanctioned',   fmtINR(yP.amount||0),                                      fmtINR(yL.amount||0)],
   ];
   let c1='',c2='';
@@ -806,6 +883,57 @@ function renderDepts(){
   }).join('');
 }
 
+// ── SDG ───────────────────────────────────────────────────────
+// Counts come from the Apps Script, which reads the SDG column in the
+// sheet. A project tagged with several goals is counted under each of
+// them, so the bar total can exceed the number of projects.
+function renderSDG(){
+  const yr = document.getElementById('sdg-yr').value;
+  const y  = getRecentData(yr);
+  const counts = y.sdgCounts || {};
+  const rowsEl = document.getElementById('sdg-rows');
+  const goals = Object.keys(counts).map(Number).filter(n=>counts[n]>0).sort((a,b)=>counts[b]-counts[a]);
+
+  if(!goals.length){
+    rowsEl.innerHTML = '<div class="sdg-empty">No SDG column found in this year sheet.<br>Add a column headed <b>SDG</b> with goal numbers, then Refresh.</div>';
+    document.getElementById('sdg-chip').textContent='—';
+    document.getElementById('sdg-ms').innerHTML='';
+    dc(sdgC); sdgC=null;
+    return;
+  }
+
+  const mx = counts[goals[0]] || 1;
+  rowsEl.innerHTML = goals.map(n=>{
+    const pct = Math.round(counts[n]/mx*100);
+    return `<div class="sdg-row" title="SDG ${n}: ${SDG_NAMES[n]}">
+      <span class="sdg-num" style="background:${SDG_COLORS[n]}">${n}</span>
+      <span class="sdg-nm">${SDG_NAMES[n]}</span>
+      <div class="sdg-track"><div class="sdg-fill" style="width:${pct}%;background:${SDG_COLORS[n]}"></div></div>
+      <span class="sdg-count">${counts[n]}</span></div>`;
+  }).join('');
+
+  document.getElementById('sdg-chip').textContent = goals.length+' Goals Covered';
+
+  const top = goals.slice(0,6);
+  dc(sdgC);
+  sdgC = new Chart(document.getElementById('sdgDonut'), {
+    type:'doughnut',
+    data:{ labels: top.map(n=>'SDG '+n),
+           datasets:[{ data: top.map(n=>counts[n]),
+                       backgroundColor: top.map(n=>SDG_COLORS[n]),
+                       borderWidth:0, hoverOffset:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{ legend:{position:'bottom',labels:{font:{size:10.5},padding:8,usePointStyle:true}},
+        tooltip:{...tt(), callbacks:{ label:c=>` ${SDG_NAMES[top[c.dataIndex]]}: ${c.parsed}` }} } }
+  });
+
+  const tagged = y.sdgTagged||0, total = y.total||0;
+  const cover  = total ? Math.round(tagged/total*100) : 0;
+  document.getElementById('sdg-ms').innerHTML = `
+    <div class="ms-cell"><div class="ms-val">${tagged}</div><div class="ms-lbl">Projects Tagged<br>${yr}</div></div>
+    <div class="ms-cell"><div class="ms-val">${cover}%</div><div class="ms-lbl">Register Coverage<br>of ${total} projects</div></div>`;
+}
+
 // ── RADAR ─────────────────────────────────────────────────────
 function renderRadar(){
   const latest=getLatestYear(), prev=getPrevYear();
@@ -844,6 +972,7 @@ async function renderTable(){
   const yr=document.getElementById('tbl-yr').value;
   const q=(document.getElementById('tbl-q').value||'').toLowerCase().trim();
   const deptSel=document.getElementById('tbl-dept');
+  const sdgVal=document.getElementById('tbl-sdg').value;
   const card=document.getElementById('tbl-card');
   const isR=(D.recentYears||[]).includes(yr);
 
@@ -858,17 +987,20 @@ const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.
   const td=tblCache[yr];
   const hdrs=td.headers||[];
 
-  // Recent sheets: fixed columns [Campus, School, Dept, Faculty, Funder, Amount, Title, Status, GrantType]
-  const COLS_R=['Campus','School','Dept','Faculty Member','Funding Organisation','Amount (INR)','Title','Status','Grant Type'];
+  // Recent sheets: fixed columns [Campus, School, Dept, Faculty, Funder, Amount, Title, Status, GrantType, SDG]
+  const COLS_R=['Campus','School','Dept','Faculty Member','Funding Organisation','Amount (INR)','Title','Status','Grant Type','SDG'];
   const piColIdxRecent = 3;
   const deptColIdxRecent = 2;
-  let piColIdxGeneric = -1, deptColIdxGeneric = -1;
+  const sdgColIdxRecent = 9;
+  let piColIdxGeneric = -1, deptColIdxGeneric = -1, sdgColIdxGeneric = -1;
   if(!isR){
     piColIdxGeneric = hdrs.findIndex(h=>/principal investigator|faculty member/i.test(String(h||'')));
     deptColIdxGeneric = hdrs.findIndex(h=>/^department$/i.test(String(h||'')));
+    sdgColIdxGeneric = hdrs.findIndex(h=>/^sdg/i.test(String(h||'')));
   }
   const piColIdx = isR ? piColIdxRecent : piColIdxGeneric;
   const deptColIdx = isR ? deptColIdxRecent : deptColIdxGeneric;
+  const sdgColIdx = isR ? sdgColIdxRecent : sdgColIdxGeneric;
 
   // Populate the Department dropdown from this year's full row set, preserving
   // the current selection where possible rather than resetting it every render.
@@ -883,9 +1015,11 @@ const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.
     deptSel.value=''; deptSel.disabled = true;
   }
   const deptVal = deptSel.value;
+  document.getElementById('tbl-sdg').disabled = sdgColIdx < 0;
 
   let rows=td.rows||[];
   if(deptVal && deptColIdx>=0) rows=rows.filter(r=>String(Array.isArray(r)?r[deptColIdx]:'').trim()===deptVal);
+  if(sdgVal && sdgColIdx>=0) rows=rows.filter(r=>parseSDG(Array.isArray(r)?r[sdgColIdx]:'').indexOf(parseInt(sdgVal,10))!==-1);
   if(q) rows=rows.filter(r=>(Array.isArray(r)?r:[]).join(' ').toLowerCase().includes(q));
   document.getElementById('tbl-n').textContent=rows.length;
 
@@ -908,6 +1042,8 @@ const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.
         }else if(col===8){// Grant Type
           const g=v||'';const cls=g.toLowerCase()==='project'?'b-pr':g.toLowerCase()==='fellowship'?'b-fe':'b-pg';
           html+=`<td><span class="badge ${cls}">${g||'—'}</span></td>`;
+        }else if(col===9){// SDG
+          html+=`<td>${sdgCellHtml(v)}</td>`;
         }else if(col===5&&v){// Amount
           const n=parseFloat(String(v).replace(/[,\s]/g,''));
           html+=`<td>${!isNaN(n)&&n>0?'₹'+n.toLocaleString('en-IN'):v||'—'}</td>`;
@@ -920,6 +1056,7 @@ const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.
       hdrs.filter(h=>h).forEach((h,hi)=>{
         const v=Array.isArray(r)?r[hi]||'':r[h]||'';
         if(/status/i.test(h)){html+=`<td><span class="badge ${String(v).toLowerCase().includes('complet')?'b-co':'b-on'}">${v||'Ongoing'}</span></td>`;return;}
+        if(/^sdg/i.test(h)){html+=`<td>${sdgCellHtml(v)}</td>`;return;}
         html+=`<td>${v||'—'}</td>`;
       });
       if(piColIdxGeneric>=0) html += `<td>${pubCellHtml(Array.isArray(r)?r[piColIdxGeneric]:'')}</td>`;
@@ -932,6 +1069,7 @@ const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.
 
 function clearTableFilters(){
   document.getElementById('tbl-dept').value='';
+  document.getElementById('tbl-sdg').value='';
   document.getElementById('tbl-q').value='';
   renderTable();
 }
