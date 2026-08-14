@@ -182,6 +182,31 @@ main{max-width:1560px;margin:0 auto;padding:36px 52px 90px}
 .sdg-cell{display:flex;flex-wrap:wrap;gap:3px}
 .sdg-tag{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 5px;border-radius:4px;font-family:var(--f-mono);font-size:9.5px;font-weight:600;color:#fff}
 
+/* ── STATUS PANEL ── */
+.st-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.st-cell{padding:14px 12px;border-radius:9px;text-align:center;border:1px solid var(--border)}
+.st-cell.c-done{background:var(--blue-bg)}
+.st-cell.c-live{background:var(--green-bg)}
+.st-cell.c-none{background:rgba(8,13,26,.03)}
+.st-val{font-family:var(--f-display);font-size:27px;font-weight:700;line-height:1}
+.st-cell.c-done .st-val{color:var(--blue)}
+.st-cell.c-live .st-val{color:var(--green2)}
+.st-cell.c-none .st-val{color:var(--ink4)}
+.st-lbl{font-size:10px;color:var(--ink3);margin-top:4px;font-weight:500;line-height:1.3}
+.st-pct{font-family:var(--f-mono);font-size:9px;color:var(--ink5);margin-top:2px}
+.age-rows{display:flex;flex-direction:column;gap:7px}
+.age-row{display:flex;align-items:center;gap:9px}
+.age-nm{font-size:11px;color:var(--ink);font-weight:500;width:118px;flex-shrink:0}
+.age-track{flex:1;height:14px;background:rgba(8,13,26,.04);border-radius:3px;overflow:hidden}
+.age-fill{height:100%;border-radius:3px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.age-count{font-family:var(--f-mono);font-size:10.5px;font-weight:600;color:var(--ink3);width:28px;text-align:right;flex-shrink:0}
+.note{font-size:10px;color:var(--ink4);line-height:1.5;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.yst-row{display:flex;align-items:center;gap:8px;padding:3px 0}
+.yst-yr{font-family:var(--f-mono);font-size:10px;color:var(--ink3);width:58px;flex-shrink:0}
+.yst-bar{flex:1;height:14px;border-radius:3px;overflow:hidden;display:flex;background:rgba(8,13,26,.04)}
+.yst-seg{height:100%}
+.yst-tot{font-family:var(--f-mono);font-size:10px;color:var(--ink4);width:26px;text-align:right;flex-shrink:0}
+
 /* ── CAMPUS ── */
 .camp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
 .camp-cell{padding:12px 10px;border-radius:9px;text-align:center;background:rgba(8,13,26,.02);border:1px solid var(--border);transition:all .15s;cursor:default}
@@ -429,6 +454,40 @@ footer strong{color:var(--gold2)}
     </div>
   </div>
 
+  <!-- PORTFOLIO STATUS — ALL YEARS -->
+  <div class="sec"><span class="sec-accent"></span><span class="sec-title">Portfolio Status &amp; Ageing</span><span class="sec-rule"></span></div>
+  <div class="g3">
+    <div class="card">
+      <div class="ch">
+        <span class="ct">Completed vs Ongoing</span>
+        <select class="sel sel-sm" id="st-yr" onchange="renderPortfolio()"></select>
+      </div>
+      <div class="cb">
+        <div class="st-grid" id="st-grid"></div>
+        <div class="cw" style="height:150px"><canvas id="stAll"></canvas></div>
+        <div class="note" id="st-note"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">How Long Ongoing Projects Have Run</span><span class="chip" id="age-chip">—</span></div>
+      <div class="cb">
+        <div class="age-rows" id="age-rows"></div>
+        <div class="note">Counted from the start of the academic year the grant was recorded under, up to the current academic year.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="ct">Status by Academic Year</span><span class="chip">All Years</span></div>
+      <div class="cb">
+        <div id="yst-rows"></div>
+        <div class="camp-legend" style="margin-top:12px">
+          <span class="leg-item"><span class="leg-dot" style="background:#1B3A6B"></span>Completed</span>
+          <span class="leg-item"><span class="leg-dot" style="background:#18794E"></span>Ongoing</span>
+          <span class="leg-item"><span class="leg-dot" style="background:#94A3B8"></span>Not recorded</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- SDG -->
   <div class="sec"><span class="sec-accent"></span><span class="sec-title">Sustainable Development Goal Alignment</span><span class="sec-rule"></span></div>
   <div class="g6040">
@@ -649,18 +708,23 @@ function populateDropdowns(){
   const recentYears = D.recentYears || [];
   const latest      = getLatestYear();
 
-  // Table dropdown — all years, select latest
+  // Table dropdown — All Years first, then every year, latest selected
   const tblSel = document.getElementById('tbl-yr');
-  tblSel.innerHTML = allYears.map(y =>
+  tblSel.innerHTML = '<option value="ALL">All Years</option>' + allYears.map(y =>
     `<option value="${y}"${y===latest?' selected':''}>${y.replace('–','&ndash;')}</option>`
   ).join('');
 
-  // All per-section selects — only recent years, select latest
-  ['gt-yr','sch-yr','ag-yr','camp-yr','fnd-yr','dept-yr','sdg-yr'].forEach(id => {
+  // Every per-section select now offers All Years plus each individual
+  // year, newest first. The Apps Script returns full stats for all of
+  // them, so nothing is limited to the last two years any more.
+  ['gt-yr','sch-yr','ag-yr','camp-yr','fnd-yr','dept-yr','sdg-yr','st-yr'].forEach(id => {
     const el = document.getElementById(id);
-    el.innerHTML = recentYears.slice().reverse().map(y =>
-      `<option value="${y}"${y===latest?' selected':''}>${y.replace('–','&ndash;')}</option>`
-    ).join('');
+    if(!el) return;
+    const defaultAll = (id === 'st-yr');
+    el.innerHTML = `<option value="ALL"${defaultAll?' selected':''}>All Years</option>` +
+      allYears.slice().reverse().map(y =>
+        `<option value="${y}"${(!defaultAll && y===latest)?' selected':''}>${y.replace('–','&ndash;')}</option>`
+      ).join('');
   });
 
   // SDG filter on the register — all 17 goals, static list
@@ -701,7 +765,7 @@ function renderAll(){
   if(!D) return;
   renderKPIs(); renderInsights(); renderCombined(); renderYoY(); renderGT();
   renderSchools(); renderAgency(); renderCampus(); renderFunders();
-  renderDepts(); renderRadar(); renderStatus(); renderSDG(); renderTable();
+  renderDepts(); renderRadar(); renderStatus(); renderPortfolio(); renderSDG(); renderTable();
 }
 
 // ── KPI STRIP ─────────────────────────────────────────────────
@@ -710,6 +774,7 @@ function renderKPIs(){
   const yL = getRecentData(latest), yP = getRecentData(prev);
   const allYears = D.allYears || [];
   const tot = Object.values(D.yearCounts||{}).reduce((a,b)=>a+b,0);
+  const A = getRecentData('ALL');
   const intlP=(yP.agencyType?.IG||0)+(yP.agencyType?.ING||0);
   const intlL=(yL.agencyType?.IG||0)+(yL.agencyType?.ING||0);
 
@@ -726,7 +791,7 @@ function renderKPIs(){
     {v:fmtINR(yP.amount||0), l:`Sanctioned ${prev||'—'}`,    s:'Verified total'},
     {v:fmtINR(yL.amount||0), l:`Sanctioned ${latest||'—'}`,  s:'Verified total'},
     {v:(yP.agencyType?.GoI||0)+'/'+(yL.agencyType?.GoI||0),  l:'GoI Funded', s:`${prev||'—'} / ${latest||'—'}`},
-    {v:intlP+'/'+intlL,      l:'International',               s:`IG+ING · ${prev||'—'} / ${latest||'—'}`},
+    {v:(A.status?.Completed||0)+' / '+(A.status?.Ongoing||0), l:'Completed / Ongoing', s:'All years combined'},
   ];
   document.getElementById('h-kpis').innerHTML=items.map(m=>
     `<div class="kpi"><div class="kpi-val">${m.v}</div><div class="kpi-lbl">${m.l}</div><div class="kpi-sub">${m.s}</div></div>`
@@ -934,6 +999,99 @@ function renderSDG(){
     <div class="ms-cell"><div class="ms-val">${cover}%</div><div class="ms-lbl">Register Coverage<br>of ${total} projects</div></div>`;
 }
 
+// ── PORTFOLIO STATUS & AGEING ─────────────────────────────────
+// The register records Status as free text and a large share of rows
+// are blank, so blanks are shown as their own category instead of
+// being counted as Ongoing.
+let stAllC = null;
+function renderPortfolio(){
+  const sel = document.getElementById('st-yr');
+  const yr  = sel ? sel.value : 'ALL';
+  const y   = getRecentData(yr);
+  const st  = y.status || {Completed:0, Ongoing:0, NotRecorded:0};
+  const done = st.Completed||0, live = st.Ongoing||0, none = st.NotRecorded||0;
+  const tot  = done + live + none || 1;
+  const pct  = n => Math.round(n/tot*100);
+
+  document.getElementById('st-grid').innerHTML = `
+    <div class="st-cell c-done"><div class="st-val">${done}</div><div class="st-lbl">Completed</div><div class="st-pct">${pct(done)}%</div></div>
+    <div class="st-cell c-live"><div class="st-val">${live}</div><div class="st-lbl">Ongoing</div><div class="st-pct">${pct(live)}%</div></div>
+    <div class="st-cell c-none"><div class="st-val">${none}</div><div class="st-lbl">Not recorded</div><div class="st-pct">${pct(none)}%</div></div>`;
+
+  dc(stAllC);
+  stAllC = new Chart(document.getElementById('stAll'), {
+    type:'doughnut',
+    data:{ labels:['Completed','Ongoing','Not recorded'],
+           datasets:[{ data:[done,live,none],
+                       backgroundColor:[C.blue, C.green2, C.slate],
+                       borderWidth:0, hoverOffset:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{ legend:{position:'right',labels:{font:{size:10.5},padding:8,usePointStyle:true}}, tooltip:tt() } }
+  });
+
+  document.getElementById('st-note').innerHTML = none
+    ? `<b>${none}</b> of ${tot} rows have an empty Status cell. They are held separately rather than assumed ongoing, so the ongoing figure is a floor, not a total.`
+    : 'Every row in this view has a Status recorded.';
+
+  renderAgeing();
+  renderStatusByYear();
+}
+
+// Years running is taken from the academic year a grant sits under,
+// measured against the newest year present in the register.
+function yearStart(label){ return parseInt(String(label).slice(0,4), 10); }
+
+function renderAgeing(){
+  const sby = D.statusByYear || {};
+  const years = Object.keys(sby);
+  if(!years.length){ document.getElementById('age-rows').innerHTML=''; return; }
+  const newest = Math.max.apply(null, years.map(yearStart));
+
+  const buckets = [
+    {l:'Under 1 year',  min:0, max:0, col:C.green2},
+    {l:'1 to 2 years',  min:1, max:1, col:C.teal},
+    {l:'2 to 3 years',  min:2, max:2, col:C.gold},
+    {l:'3 to 5 years',  min:3, max:4, col:C.orange},
+    {l:'5 years or more', min:5, max:99, col:C.red},
+  ];
+  buckets.forEach(b => b.n = 0);
+  let liveTotal = 0;
+  years.forEach(yr => {
+    const live = (sby[yr] || {}).Ongoing || 0;
+    if(!live) return;
+    liveTotal += live;
+    const age = newest - yearStart(yr);
+    const b = buckets.find(b => age >= b.min && age <= b.max);
+    if(b) b.n += live;
+  });
+
+  const mx = Math.max.apply(null, buckets.map(b=>b.n)) || 1;
+  document.getElementById('age-chip').textContent = liveTotal + ' Ongoing';
+  document.getElementById('age-rows').innerHTML = buckets.map(b=>`
+    <div class="age-row" title="${b.n} ongoing projects">
+      <span class="age-nm">${b.l}</span>
+      <div class="age-track"><div class="age-fill" style="width:${Math.round(b.n/mx*100)}%;background:${b.col}"></div></div>
+      <span class="age-count">${b.n}</span></div>`).join('');
+}
+
+function renderStatusByYear(){
+  const sby = D.statusByYear || {};
+  const years = (D.allYears||[]).slice().reverse();
+  document.getElementById('yst-rows').innerHTML = years.map(yr=>{
+    const s = sby[yr] || {};
+    const d = s.Completed||0, o = s.Ongoing||0, n = s.NotRecorded||0;
+    const t = d+o+n||1;
+    return `<div class="yst-row" title="${yr}: ${d} completed, ${o} ongoing, ${n} not recorded">
+      <span class="yst-yr">${yr}</span>
+      <div class="yst-bar">
+        <div class="yst-seg" style="flex:${d};background:${C.blue}"></div>
+        <div class="yst-seg" style="flex:${o};background:${C.green2}"></div>
+        <div class="yst-seg" style="flex:${n};background:${C.slate}"></div>
+      </div>
+      <span class="yst-tot">${t}</span></div>`;
+  }).join('');
+}
+
 // ── RADAR ─────────────────────────────────────────────────────
 function renderRadar(){
   const latest=getLatestYear(), prev=getPrevYear();
@@ -974,12 +1132,14 @@ async function renderTable(){
   const deptSel=document.getElementById('tbl-dept');
   const sdgVal=document.getElementById('tbl-sdg').value;
   const card=document.getElementById('tbl-card');
-  const isR=(D.recentYears||[]).includes(yr);
+  const isAll = (yr === 'ALL');
+  const isR = !isAll && (D.recentYears||[]).includes(yr);
 
   if(!tblCache[yr]){
-    card.innerHTML='<div class="cb"><div class="tbl-empty">Fetching '+yr+' data…</div></div>';
+    card.innerHTML='<div class="cb"><div class="tbl-empty">Fetching '+(isAll?'all years':yr)+' data…</div></div>';
     try{
-const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.now(), {cache:'no-store'});      const j=await r.json();
+      const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.now(), {cache:'no-store'});
+      const j=await r.json();
       if(j.error) throw new Error(j.error);
       tblCache[yr]=j;
     }catch(e){card.innerHTML='<div class="cb"><div class="tbl-empty">Failed: '+e.message+'</div></div>';return;}
@@ -987,20 +1147,23 @@ const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.
   const td=tblCache[yr];
   const hdrs=td.headers||[];
 
-  // Recent sheets: fixed columns [Campus, School, Dept, Faculty, Funder, Amount, Title, Status, GrantType, SDG]
+  // Recent single-year sheets: fixed columns [Campus, School, Dept, Faculty, Funder, Amount, Title, Status, GrantType, SDG]
   const COLS_R=['Campus','School','Dept','Faculty Member','Funding Organisation','Amount (INR)','Title','Status','Grant Type','SDG'];
-  const piColIdxRecent = 3;
-  const deptColIdxRecent = 2;
-  const sdgColIdxRecent = 9;
+  // All Years: same shape with an Academic Year column stacked in front (the Apps Script normalizes every
+  // year onto this layout server-side, so older narrow sheets line up too)
+  const COLS_ALL=['Academic Year'].concat(COLS_R);
+  const piColIdxRecent = 3, deptColIdxRecent = 2, sdgColIdxRecent = 9;
+  const piColIdxAll = 4, deptColIdxAll = 3, sdgColIdxAll = 10;
+
   let piColIdxGeneric = -1, deptColIdxGeneric = -1, sdgColIdxGeneric = -1;
-  if(!isR){
+  if(!isR && !isAll){
     piColIdxGeneric = hdrs.findIndex(h=>/principal investigator|faculty member/i.test(String(h||'')));
     deptColIdxGeneric = hdrs.findIndex(h=>/^department$/i.test(String(h||'')));
     sdgColIdxGeneric = hdrs.findIndex(h=>/^sdg/i.test(String(h||'')));
   }
-  const piColIdx = isR ? piColIdxRecent : piColIdxGeneric;
-  const deptColIdx = isR ? deptColIdxRecent : deptColIdxGeneric;
-  const sdgColIdx = isR ? sdgColIdxRecent : sdgColIdxGeneric;
+  const piColIdx   = isAll ? piColIdxAll   : isR ? piColIdxRecent   : piColIdxGeneric;
+  const deptColIdx = isAll ? deptColIdxAll : isR ? deptColIdxRecent : deptColIdxGeneric;
+  const sdgColIdx  = isAll ? sdgColIdxAll  : isR ? sdgColIdxRecent  : sdgColIdxGeneric;
 
   // Populate the Department dropdown from this year's full row set, preserving
   // the current selection where possible rather than resetting it every render.
@@ -1023,18 +1186,39 @@ const r=await fetch(API+'?action=table&year='+encodeURIComponent(yr)+'&t='+Date.
   if(q) rows=rows.filter(r=>(Array.isArray(r)?r:[]).join(' ').toLowerCase().includes(q));
   document.getElementById('tbl-n').textContent=rows.length;
 
-  TBL_EXPORT = {rows, hdrs, isR, piColIdx, cols: isR?COLS_R:hdrs.filter(h=>h)};
+  const cols = isAll ? COLS_ALL : isR ? COLS_R : hdrs.filter(h=>h);
+  TBL_EXPORT = {rows, hdrs, isR: isR||isAll, piColIdx, cols};
 
   if(!rows.length){card.innerHTML='<div class="cb"><div class="tbl-empty">No records match.</div></div>';return;}
 
   let html='<div class="tw"><table class="dt"><thead><tr>';
-  if(isR){ COLS_R.forEach(h=>{html+=`<th>${h}</th>`;}); html+='<th>Publications (PI)</th>'; }
+  if(isAll){ COLS_ALL.forEach(h=>{html+=`<th>${h}</th>`;}); html+='<th>Publications (PI)</th>'; }
+  else if(isR){ COLS_R.forEach(h=>{html+=`<th>${h}</th>`;}); html+='<th>Publications (PI)</th>'; }
   else   { hdrs.filter(h=>h).forEach(h=>{html+=`<th>${h}</th>`;}); if(piColIdxGeneric>=0) html+='<th>Publications (PI)</th>'; }
   html+='</tr></thead><tbody>';
 
   rows.forEach(r=>{
     html+='<tr>';
-    if(isR){
+    if(isAll){
+      r.forEach((v,col)=>{
+        if(col===0){ html+=`<td><span class="chip" style="background:var(--ink);color:#fff;border-color:var(--ink)">${v}</span></td>`; }
+        else if(col===8){// Status
+          const s=v||'Ongoing';
+          html+=`<td><span class="badge ${s.toLowerCase().includes('complet')?'b-co':'b-on'}">${s}</span></td>`;
+        }else if(col===9){// Grant Type
+          const g=v||'';const cls=g.toLowerCase()==='project'?'b-pr':g.toLowerCase()==='fellowship'?'b-fe':'b-pg';
+          html+=`<td><span class="badge ${cls}">${g||'—'}</span></td>`;
+        }else if(col===10){// SDG
+          html+=`<td>${sdgCellHtml(v)}</td>`;
+        }else if(col===6&&v){// Amount
+          const n=parseFloat(String(v).replace(/[,\s]/g,''));
+          html+=`<td>${!isNaN(n)&&n>0?'₹'+n.toLocaleString('en-IN'):v||'—'}</td>`;
+        }else{
+          html+=`<td title="${v||''}">${v||'—'}</td>`;
+        }
+      });
+      html += `<td>${pubCellHtml(r[piColIdxAll])}</td>`;
+    }else if(isR){
       r.forEach((v,col)=>{
         if(col===7){// Status
           const s=v||'Ongoing';
@@ -1101,11 +1285,12 @@ function exportTable(){
     return obj;
   });
   const yr = document.getElementById('tbl-yr').value;
+  const sheetLabel = yr==='ALL' ? 'All Years' : (yr||'Projects');
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(outRows);
   ws['!cols'] = cols.map(()=>({wch:22})).concat([{wch:45}]);
-  XLSX.utils.book_append_sheet(wb, ws, (yr||'Projects').slice(0,31));
-  XLSX.writeFile(wb, 'ExternalProjects_'+(yr||'all')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  XLSX.utils.book_append_sheet(wb, ws, sheetLabel.slice(0,31));
+  XLSX.writeFile(wb, 'ExternalProjects_'+(yr==='ALL'?'AllYears':(yr||'all'))+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
 
 load(false);
